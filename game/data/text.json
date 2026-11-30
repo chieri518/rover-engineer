@@ -9,35 +9,8 @@
     "continueCampaign": "Continue campaign"
   },
   "intro": {
-    "heading": "Welcome to REL",
-    "skip": "Skip intro",
-    "done": "Go to the design desk",
-    "pages": [
-      {
-        "title": "Welcome to REL",
-        "body": [
-          "REL, the Rover Exploration Laboratory, designs and operates small robotic rovers.",
-          "You are REL's newest rover engineer, at mission control. For each mission you design the rover, buy its launch ticket, and drive it on the surface.",
-          "REL is fictional. The worlds, the ground under the rover and the missions the game cites are real, from NASA data and published sources."
-        ]
-      },
-      {
-        "title": "Every mission must pay its way",
-        "body": [
-          "Each mission has a budget. The rover's parts and its launch ticket are paid from it, and work on the surface earns money back.",
-          "After the mission, the balance must reach the **pass mark**: the amount REL needs to fund the next mission. On the Moon, the budget is {budget} and the pass mark is {nextMinimum}. If the balance falls short, REL tries the same mission again."
-        ]
-      },
-      {
-        "title": "Three worlds ahead",
-        "body": [
-          "**Mission 1 · The Moon.** The de Gerlache crater rim, near the south pole. Low sunlight, long shadows, and every kilogram counts.",
-          "**Mission 2 · Mars.** Jezero crater, an ancient lake bed. A night every sol, cold, and dust.",
-          "**Mission 3 · Titan.** The Shangri-La dunes on Saturn's largest moon. Almost no sunlight, constant cold, and one goal: survive.",
-          "Each mission's results fund the next."
-        ]
-      }
-    ]
+    "filmSkip": "Skip",
+    "filmLabel": "Intro film: a rover's journey from launch on Earth to the Moon, Mars and Titan"
   },
   "story": {
     "kicker": "Mission 1 · The Moon, de Gerlache rim",
@@ -60,64 +33,153 @@
   },
   "design": {
     "heading": "Rover design",
-    "tutorial": "Select one part for each slot and choose the instruments for the payload bay. Mass and size set the launch ticket tier. Light parts cost more.",
     "slotEmpty": "Not chosen",
-    "bayHint": "Any mix of instruments, or none. Each takes one mounting point; the chassis sets how many there are.",
+    "bayHint": "Instruments and systems, one of each and one heater at most, in any mix. Each item takes one mounting point; the chassis sets how many there are. Leave off what the rover does not need.",
     "bayPoints": "{used} of {points} mounting points used",
     "bayNoChassis": "Choose a chassis to see the mounting points",
-    "bayFull": "The payload bay is full. Remove an instrument to fit another.",
-    "bayNone": "No instruments",
-    "bayNoneChosen": "No instruments (confirmed)",
+    "bayFull": "The payload bay is full. Take something out to fit another item.",
     "bayDropped": "The {chassis} has {points} mounting points: {parts} removed from the payload bay.",
-    "bayOverCapacity": "The payload bay holds more instruments than the chassis has mounting points.",
+    "bayOverCapacity": "The payload bay holds more items than the chassis has mounting points. Take something out.",
     "bayKey": "Key {key}",
+    "paletteLabel": "Parts by category",
+    "categories": { "chassis": "Frame", "wheels": "Wheels", "power": "Power", "battery": "Battery", "payload": "Payload" },
+    "tabPoints": "{used} of {points}",
+    "groupInstruments": "Science instruments",
+    "groupSystems": "Support and systems",
+    "tileFitted": "Fitted",
+    "badgeFull": "Bay full",
+    "badgeNeeds": "Needs support",
+    "badgeOverBudget": "Over budget",
+    "cardOverBudget": "Fitting this part takes the total cost over the budget.",
+    "cardFitted": "Fitted. Click to take it off.",
+    "pickHint": "Click a part on the rover to open its category.",
+    "sheetHeading": "Specification",
+    "sheetEnergy": "Energy",
+    "notesMore": "More",
+    "notesLess": "Less",
+    "notOffered": "Not offered on the Moon: {parts}.",
+    "header": {
+      "budgetSentence": "The budget pays for the rover's parts and its launch ticket.",
+      "passMarkLabel": "Pass mark",
+      "passMarkFor": "to reach {world}",
+      "passMarkSentence": "After this mission the balance must stay at or above {minimum}, the pass mark for {world}.",
+      "goalLabel": "Goal",
+      "goalValue": "Survive {minutes} min"
+    },
+    "brief": {
+      "label": "Mission brief",
+      "watchHeading": "Watch out",
+      "scienceHeading": "Science here",
+      "watch": [
+        { "icon": "flare", "text": "Solar flares", "tip": "Flares strike at random times, with about {warningSeconds} s of warning." },
+        { "icon": "quake", "text": "A moonquake", "tip": "A moonquake shakes the whole site at a random time. Nothing prevents it." },
+        { "icon": "slope", "text": "Steep slopes and boulders", "tip": "Hard impacts and ground steeper than {maxSlope}° damage the rover, and a rollover ends the mission." },
+        { "icon": "sand", "text": "Soft crater rims", "tip": "The ground is soft around fresh craters. A heavy rover sinks in and can get stuck." },
+        { "icon": "cold", "text": "Bitter cold in sunless craters", "tip": "Crater floors that never see the Sun freeze a rover that stays too long." }
+      ],
+      "science": [
+        { "icon": "layers", "text": "Rock layers in crater walls", "tip": "The inner walls of craters can expose layers of rock." },
+        { "icon": "rock", "text": "Boulders to read", "tip": "Boulders around young craters hold different kinds of rock." },
+        { "icon": "hydrogen", "text": "Hydrogen in the soil", "tip": "Hydrogen in the top meter of soil can mean buried ice." },
+        { "icon": "quake", "text": "Moonquake signals", "tip": "The moonquake's shaking can be recorded from the surface." },
+        { "icon": "earth", "text": "Earth low in the sky", "tip": "From near the pole, Earth stays low above the horizon." }
+      ]
+    },
     "instrumentEnergy": "Instrument energy",
     "instrumentEnergyItem": "{name}: {costs}",
     "instrumentEnergyNone": "None",
-    "instrumentNoMilestones": "Records to the instrument log. Earns no milestones yet.",
     "instrumentMilestones": "Can earn: {names}.",
     "instrumentMilestonesJoin": ", ",
     "energyPerUse": "{energy} energy per use",
     "energyStandby": "{energy} energy/s while switched on",
     "useHold": "holds the rover {seconds} s",
-    "slotsEmpty": "Select a part for every slot and choose the payload bay before launch. Still to choose: {slots}.",
-    "tierSoFar": "Tier for the parts chosen so far. The empty slots will add mass and size.",
+    "slotsEmpty": "Choose a chassis, wheels, a power source and a battery before launch. Still to choose: {slots}.",
     "previewLabel": "3D view of the rover as built so far. Drag to turn it.",
     "previewEmpty": "Choose parts to start building",
     "overTopTier": "Exceeds the Large ticket limits. The rover cannot launch.",
     "overBudget": "Total cost exceeds the available budget.",
     "chassisOverloaded": "Total mass exceeds the chassis maximum load. The frame will take damage during the mission.",
     "belowMinimum": "The balance is below the minimum budget for this mission. The mission cannot start.",
-    "tierSaving": "Trimming to the {tier} tier would save {saving}.",
     "speedInfoButton": "About drive speeds",
     "speedInfoTitle": "Drive speeds",
     "speedInfo": [
-      "The mission compresses 14 days of lunar daylight into 5 minutes. Driving is compressed too: rovers in this game drive {compression} times faster than the real speeds their parts are modeled on.",
+      "The mission compresses {days} days of lunar daylight into {minutes} minutes, about one Earth day per minute, the same rate on every world. Driving is compressed too: rovers in this game drive {compression} times faster than the real speeds their parts are modeled on.",
       "On Apollo 15 in 1971, the crew reported that about 6 to 7 km/h was the most comfortable driving speed for the Lunar Roving Vehicle. Its top speed was of the order of 9 to 13 km/h, depending on slope, roughness, and soil.",
       "Robotic rovers drive far slower. NASA's Curiosity and Perseverance rovers on Mars have a top speed of about 4 cm/s (0.15 km/h) on flat ground."
     ],
     "speedInfoBuild": "This build: {game} m/s in the mission, modeled on {real} km/h of real driving.",
-    "speedInfoSources": "Sources: NASA TR R-401, Mobility Performance of the Lunar Roving Vehicle (1972); NASA/JPL Mars Science Laboratory and Mars 2020 press kits."
+    "speedInfoSources": "Sources: NASA TR R-401, Mobility Performance of the Lunar Roving Vehicle (1972); NASA/JPL Mars Science Laboratory and Mars 2020 press kits.",
+    "spec": {
+      "budgetLabel": "Budget",
+      "continue": "Continue to launch ticket",
+      "cost": "Cost",
+      "remaining": "Remaining",
+      "overBudgetLabel": "Over budget",
+      "parts": "Parts",
+      "ticket": "Ticket",
+      "budget": "Budget",
+      "costSentence": "Budget {budget}. Parts {parts} and launch ticket {ticket}: total {total}.",
+      "remainingSentence": "{amount} remaining after parts and ticket.",
+      "overSentence": "Over budget by {amount}.",
+      "massSize": "Mass and size",
+      "tierChip": "Ticket: {tier} · {price}",
+      "tierNone": "No ticket fits",
+      "tierSentence": "Launch ticket tier: {tier}, {price}.",
+      "tierNoneSentence": "No launch ticket tier fits this rover's mass and size.",
+      "mass": "Mass",
+      "size": "Size",
+      "massUnit": "kg",
+      "gaugeSentence": "{label} {value} {unit}. Tier limits ({unit}): {limits}.",
+      "gaugeLimit": "{tier} {limit}",
+      "sizeUnitLong": "size units",
+      "load": "Load",
+      "loadSentence": "Chassis load: {mass} kg of the chassis maximum of {max} kg.",
+      "loadOverSentence": "Chassis load: {mass} kg, over the chassis maximum of {max} kg.",
+      "loadNone": "Chassis load: choose a chassis to see its maximum load.",
+      "bay": "Bay",
+      "baySentence": "Payload bay: {used} of {points} mounting points used.",
+      "drivingEnergy": "Driving and energy",
+      "speed": "Speed",
+      "speedUnit": "km/h",
+      "speedSentence": "Top speed {game} m/s in the mission ({kmh} km/h).",
+      "softGround": "Soft ground",
+      "softGroundLevels": { "good": "Good", "fair": "Fair", "poor": "Poor" },
+      "softGroundSentence": "Soft ground: {rating}. Heavier rovers sink deeper in sand and soft regolith; grippier wheels sink less. Sinking makes the wheels slip, which slows the rover, and too much slip can leave it stuck. This rover, {mass} kg on wheels with grip {grip}, sinks about {sinkage} cm in the softest ground.",
+      "battery": "Battery",
+      "batterySentence": "Battery capacity: {capacity} energy.",
+      "batteryRange": "≈{range} km of driving",
+      "batteryRangeSentence": "On flat ground a full battery drives about {range} km; driving uses {perKm} energy per km.",
+      "charging": "Charging",
+      "chargingSolar": "solar, full sun",
+      "chargingSteady": "RTG",
+      "solarSentence": "Charging: solar income {income} energy/s in full sun.",
+      "solarAlmostNone": "≈0",
+      "steadySentence": "Charging: the RTG's steady income {income} energy/s, day and night.",
+      "perSecond": "/s",
+      "pending": "{label}: choose the parts first.",
+      "instruments": "Instrument energy",
+      "perUse": "/use",
+      "instrumentNames": { "camera": "Camera", "drill": "Drill", "neutron": "Neutron", "xray": "X-ray", "seismometer": "Seismometer", "reflector": "Reflector", "weather": "Weather", "radar": "Radar", "laser": "Laser", "organics": "Organics" },
+      "warnSlotsEmpty": "To choose: {slots}",
+      "warnBelowMinimum": "Balance below this mission's minimum",
+      "warnOverTopTier": "Too big for any launch ticket",
+      "warnBayOverCapacity": "Payload bay over capacity",
+      "warnSupport": "{part} needs the {support}",
+      "warnOverBudget": "Over budget by {amount}",
+      "warnOverloaded": "Chassis overloaded: frame damage"
+    }
   },
   "ticket": {
     "heading": "Launch ticket",
     "briefing": "REL secures a spot for the rover on the next commercial launch to the lunar south pole.",
-    "tierRule": "The ticket tier is the smallest one that fits both the rover's mass and its size.",
-    "whySmallest": "The rover fits the {tier} tier, the smallest available.",
-    "whyPushed": "The rover exceeds the {lower} tier's {reasons}, so {tier} is the smallest tier that fits.",
-    "whyNone": "The rover exceeds the {tier} tier's {reasons}. No tier can carry it.",
-    "massOver": "mass limit by {n} kg",
-    "sizeOver": "size limit by {n}",
     "and": " and "
   },
   "review": {
     "heading": "Pre-launch review",
-    "intro": "Lessons from the engineering notebook that apply to this rover, plus hard blocks. You can launch either way.",
     "empty": "No lesson in the notebook applies to this rover yet. Lessons are learned on the surface, when parts affect each other in a mission.",
     "green": "Fine",
     "yellow": "Risk",
-    "blocked": "Blocked",
-    "hardBlock": "Always checked"
+    "caution": "Caution"
   },
   "notebook": {
     "open": "Notebook",
@@ -125,9 +187,11 @@
     "openMission": "Open the engineering notebook (N). The mission pauses while it is open.",
     "unread": "new entry",
     "heading": "Engineering notebook",
-    "count": "{found} of {total} Moon lessons found",
+    "worlds": { "moon": "Moon lessons", "mars": "Mars lessons" },
+    "count": "{found} of {total} found",
     "intro": "What REL has learned in the field about how parts affect each other. The notebook is kept across restarts and failed missions.",
     "empty": "No lessons yet. They are learned on the surface: when parts affect each other in a mission, the lesson is written here.",
+    "worldEmpty": "None found here yet.",
     "answers": "Ways to solve it",
     "source": "Source: {source}",
     "newBadge": "New",
@@ -139,9 +203,6 @@
     "briefing": "The lander has touched down on the de Gerlache crater rim. The rover is deploying."
   },
   "survey": {
-    "heading": "Orbital survey leads",
-    "intro": "Orbital data show four areas of interest near the landing site. Directions and distances are measured from the lander and are approximate: orbital maps locate areas, not exact sites. The rover's own survey locates each site; until then, an arrow at the edge of the map points toward each area.",
-    "lead": "{name}: about {distance} km {direction}. {source}",
     "leads": {
       "layers": {
         "name": "Layered wall exposure",
@@ -196,7 +257,6 @@
     "siteLineDocumented": "Camera: photograph a boulder after reading it, from within {documentedRange} m.",
     "legendLead": "Survey lead",
     "shadowedCraterName": "Permanently shadowed crater",
-    "loading": "Loading orbital survey data.",
     "compass": [
       "north",
       "north-northeast",
@@ -237,7 +297,6 @@
   "mission": {
     "heading": "Mission",
     "briefing": "{days} days of daylight. The Sun stays low and circles the horizon.",
-    "controls": "W A S D or arrow keys to drive. Space to brake. P to power down or power up. N opens the engineering notebook.",
     "boundary": "Leaving the planned operating area",
     "loading": "Loading terrain…",
     "loadFailed": "The Moon failed to load: {error}"
@@ -253,7 +312,7 @@
     "poweredDown": "Powered down. The rover cannot drive.",
     "minimap": "Map of the operating area",
     "endedHeading": "Mission ended",
-    "endedSurvived": "The rover completed fourteen days of lunar daylight.",
+    "endedSurvived": "The rover completed its mission in the lunar daylight.",
     "endedFailed": "Cause: {cause}.",
     "legendLander": "Lander",
     "legendViewpoint": "Viewpoint",
@@ -302,7 +361,7 @@
     "balance": "Balance",
     "albumHeading": "Photo album",
     "noPhotos": "No photographs were taken.",
-    "historyHeading": "Mission history",
+    "historyHeading": "History fact",
     "restart": "Restart round",
     "continue": "Continue to Mars",
     "logHeading": "Instrument log",
@@ -315,6 +374,7 @@
     "groupCombo": "Instruments together",
     "notReachedHeading": "Not reached",
     "notReachedNote": "Milestones this rover carried the parts for but did not reach on this mission.",
+    "notReachedNeeds": "{name} · {needs}",
     "logRock": "X-ray spectrometer: {rock}. {elements}.",
     "logNoRocks": "X-ray spectrometer: no rocks were read.",
     "logQuakeClean": "Seismometer station: recorded the moonquake, a clean trace.",
@@ -329,7 +389,19 @@
     "taughtHeading": "What the rover taught us",
     "taughtNote": "Parts affect each other on the surface. Each lesson below happened on this mission and is now in the engineering notebook.",
     "taughtAnswers": "Ways to solve it",
-    "taughtSource": "Source: {source}"
+    "taughtSource": "Source: {source}",
+    "badgePassed": "Passed · Mars unlocked",
+    "badgeFailed": "Failed · restart the round",
+    "tabsLabel": "Debrief sections",
+    "tabOverview": "Overview",
+    "tabMilestones": "Milestones · {count}",
+    "tabLessons": "Lessons · {count}",
+    "tabLessonsNew": "Lessons · {count} new",
+    "tabLog": "Instrument log",
+    "tabPhotos": "Photos · {count}",
+    "tileMilestones": "Milestones reached",
+    "tileNotReached": "{count} not reached",
+    "lessonNew": "New"
   },
   "causes": {
     "energy": "Out of energy",
@@ -338,7 +410,7 @@
     "destroyed": "Destroyed by damage"
   },
   "history": {
-    "survived": "India's Pragyan rover did likewise in 2023: it completed its planned one lunar day of operations, about 14 Earth days, before ISRO put it into sleep mode for the lunar night.",
+    "survived": "India's Pragyan rover survived its own mission in 2023: it completed its planned one lunar day of operations, about 14 Earth days, before ISRO put it into sleep mode for the lunar night.",
     "energy": "NASA's solar-powered Opportunity rover ended the same way: a Mars-wide dust storm covered its site, its last signal arrived on June 10, 2018, and NASA declared the mission over on February 13, 2019.",
     "stuck": "NASA's Spirit rover met this fate on Mars: it became stuck in soft soil on May 1, 2009, and in January 2010 NASA redefined its mission as a stationary science platform.",
     "froze": "India's Vikram lander and Pragyan rover entered sleep mode before the cold lunar night in September 2023, and ISRO has not reported regaining contact after its wake-up attempts around September 22.",
@@ -450,7 +522,11 @@
     "categoryCapability": "Capability",
     "categoryScientific": "Scientific",
     "categoryRecord": "Record",
-    "categoryPicture": "Pretty picture"
+    "categoryPicture": "Pretty picture",
+    "logHeading": "Milestones",
+    "logEmpty": "None yet. Rewards are added to the budget at the debrief.",
+    "logHeldReward": "Record held, no reward",
+    "logToggle": "Show or hide the milestones reached this mission ({key})"
   },
   "instruments": {
     "buttonsLabel": "Instruments",
@@ -471,7 +547,7 @@
     "drillIce": "Sample collected. The regolith contains water ice.",
     "drillNoIce": "Sample collected. No water ice detected at this site.",
     "drillNearLander": "Sample not counted: the ground within {distance} m of the lander was disturbed by its engine plume. Drill farther away.",
-    "earthDarkHint": "Earth is in view but only {lit}% lit. The photo counts once at least {min}% of Earth is lit.",
+    "earthDarkHint": "Earth is in view but only {lit}% lit. The photo counts only while at least {min}% of Earth is lit.",
     "earthTooCloseHint": "Earth is in view, but the rover is only {distance} m from the lander. The Earth photo counts at least {min} m away.",
     "partialCrossingHint": "Partial crossing: the rover left the boulder field close to where it entered. Drive through to the far side to record a crossing.",
     "captionEarth": "Earth above the horizon",
@@ -510,25 +586,21 @@
   "instrumentText": {
     "camera": {
       "button": "Photo",
-      "controls": "{key} to take a photograph.",
       "notCarried": "This rover carries no camera."
     },
     "drill": {
       "button": "Drill",
-      "controls": "{key} to drill a sample (stop first; {energy} energy each).",
       "notCarried": "This rover carries no drill.",
       "holding": "Drilling. The rover holds still."
     },
     "neutron": {
       "button": "Neutron",
-      "controls": "{key} to switch the neutron spectrometer on or off ({standby} energy/s while on).",
       "notCarried": "This rover carries no neutron spectrometer.",
       "fact": "NASA's VIPER rover is designed to sense hidden water up to about 1 m (3 feet) below the surface with its Neutron Spectrometer System while it drives. VIPER has not flown yet.",
       "source": "NASA Science, VIPER rover and instruments (science.nasa.gov/mission/viper/rover-and-instruments)"
     },
     "xray": {
       "button": "X-ray",
-      "controls": "{key} for an X-ray reading beside a boulder (stop first; {energy} energy each).",
       "notCarried": "This rover carries no X-ray spectrometer.",
       "holding": "X-ray reading. The rover holds still.",
       "fact": "In 2023 India's Pragyan rover measured the soil near the Moon's south polar region with its X-ray spectrometer, and found a typical highland rock: ferroan anorthosite.",
@@ -536,7 +608,6 @@
     },
     "seismometer": {
       "button": "Seismometer",
-      "controls": "{key} to set down the seismometer station (stop first).",
       "notCarried": "This rover carries no seismometer station.",
       "holding": "Setting down the seismometer station. The rover holds still.",
       "fact": "Four Apollo seismometers on the Moon recorded more than 11,000 seismic events during their years of operation.",
@@ -544,7 +615,6 @@
     },
     "reflector": {
       "button": "Reflector",
-      "controls": "{key} to set down the laser retroreflector where Earth is in view (stop first).",
       "notCarried": "This rover carries no laser retroreflector.",
       "holding": "Setting down the laser retroreflector. The rover holds still.",
       "fact": "Apollo 11 left a laser reflector on the Moon on July 21, 1969. It needs no power, and it was still in use 35 years later.",
@@ -578,11 +648,18 @@
     "open": "Settings",
     "history": "Mission history",
     "historyHelp": "Show a one-sentence real fact on each milestone notice, and a comparison with a real rover in the debrief.",
+    "music": "Music",
+    "effects": "Sound effects",
+    "soundHelp": "Music and sound are made live in your browser. Press M at any time to mute or unmute.",
+    "muted": "Sound muted (M)",
+    "mute": "Mute sound (M)",
+    "unmute": "Unmute sound (M)",
     "back": "Back"
   },
   "tutorial": {
     "label": "Tutorial",
     "designHeading": "Rover design",
+    "designLabel": "REL | Rover Operations Guide",
     "driveHeading": "First drive",
     "help": "Help",
     "helpDesign": "Open the rover design tutorial",
@@ -595,46 +672,119 @@
     "reopen": "The Help button reopens this tutorial at any time.",
     "tierItem": "{name} up to {mass} kg and size {size} ({price})",
     "tierJoin": "; ",
+    "controlsHeading": "Controls",
+    "keysOr": "or",
+    "keysTo": "to",
     "design": [
       {
-        "title": "Parts, mass and cost",
+        "title": "Welcome to REL",
         "body": [
-          "Select one part for each of the six slots, and choose the instruments for the payload bay. Everything starts empty, and the rover can launch only when each slot has a part and the bay is chosen; \"No lights\", \"No heater\" and \"No instruments\" count as choices. Each part has a cost, a mass and a size. The specification sheet shows the totals for the rover.",
-          "Cheap parts are heavy and light parts are expensive. A heavier rover is slower, uses more energy per meter and sinks deeper in soft ground."
+          "The Rover Exploration Laboratory (REL) designs and operates robotic rovers for planetary exploration. To transport a rover to the planetary surface, REL must purchase a launch ticket, reserving space aboard a launch vehicle.",
+          "As a rover engineer, you are responsible for rover design, launch preparation, and surface operations."
         ]
       },
       {
-        "title": "Payload bay",
+        "title": "Mission funding",
         "body": [
-          "The payload bay holds the instruments, one of each. Each instrument takes one mounting point, and the chassis sets how many there are: {bayMin} or {bayMax}, depending on the frame. A full bay cannot take another instrument, and a chassis with fewer points removes the last ones added.",
-          "Each instrument card shows its cost, mass and size, and what it costs in energy: some use energy every time they work, and some draw a little while switched on. The specification sheet adds these to the range estimate. \"No instruments\" is also a choice, but a rover with no instruments cannot earn much.",
-          "Each instrument card lists the milestones it can earn.",
-          "The order of the bay is the order of the number keys in the mission: the first instrument added is key 1."
+          "Each mission has a designated budget covering rover components and launch costs. Completing milestones during surface operations generates revenue.",
+          "To qualify for the next mission, the final balance must meet or exceed the **pass mark**. If the balance falls short, the mission must be repeated.",
+          {
+            "table": {
+              "head": [
+                "Moon mission",
+                "Amount"
+              ],
+              "rows": [
+                [
+                  "Mission budget",
+                  "{budget}"
+                ],
+                [
+                  "Pass mark",
+                  "{nextMinimum}"
+                ]
+              ]
+            }
+          }
         ]
       },
       {
-        "title": "Launch ticket",
+        "title": "Rover design",
         "body": [
-          "REL buys the rover a spot on the next launch. The ticket tier is the smallest one that fits both the rover's mass and its size: {tiers}.",
-          "A rover just over a tier limit pays the much higher price of the next tier. A rover above the {top} limits cannot launch. The marks on the mass and size gauges show each limit.",
-          "On the launch ticket screen, the pre-launch review lists lessons from the engineering notebook that apply to this rover, and one problem that is always checked (no lights). It never stops a launch. At first it has little to say: the notebook fills as the rover learns things on the surface."
-        ]
-      },
-      {
-        "title": "Chassis and budget",
-        "body": [
-          "Each chassis has a maximum load. If the total mass exceeds it, the frame takes damage throughout the mission.",
-          "The parts and the ticket are paid from the budget. After the mission, the balance must meet the minimum budget for the next mission ({nextMinimum}), or the round is restarted.",
-          "Optional: the i button beside the maximum speed compares game speeds with real rover speeds."
+          "Configure the four required components: **frame, wheels, power, and battery**. You may then equip optional scientific instruments in the payload bay.",
+          "Each instrument consumes energy both during operation (**active**) and while switched on (**standby**). Instrument cards display energy requirements and the milestones each instrument can earn.",
+          "Each component has **cost, mass, and size**. The specification sheet calculates the combined totals for your rover.",
+          {
+            "tiersTable": {
+              "head": [
+                "Ticket",
+                "Maximum mass",
+                "Maximum size",
+                "Cost"
+              ],
+              "row": [
+                "{name}",
+                "{mass} kg",
+                "{size}",
+                "{price}"
+              ]
+            }
+          }
         ]
       }
     ],
     "drive": [
       {
         "title": "Driving and time",
+        "keys": [
+          { "caps": [["W", "A", "S", "D"], ["↑", "←", "↓", "→"]], "label": "Drive" },
+          { "caps": [["Space"]], "label": "Brake" },
+          { "caps": [["P"]], "label": "Power down / up" },
+          { "caps": [["N"]], "label": "Notebook" },
+          { "caps": [["L"]], "label": "Milestone list" },
+          { "caps": [["M"]], "label": "Mute" },
+          { "label": "Instruments", "bay": true }
+        ],
         "body": [
-          "W A S D or arrow keys to drive. Space to brake.",
           "The mission lasts {minutes} minutes, which represent {days} days of lunar daylight. There is no clock: time is read from the Sun, which circles low on the horizon, and from the moving shadows."
+        ]
+      },
+      {
+        "title": "Instruments",
+        "instruments": {
+          "camera": {
+            "name": "Camera",
+            "steps": ["Press {key}", "Takes a photograph"],
+            "counts": "Counts at viewpoints, or with Earth above the horizon in view at least {earthMinDistance} m from the lander."
+          },
+          "drill": {
+            "name": "Drill",
+            "steps": ["Stop", "Press {key}", "Drills a regolith sample", "{energy} energy"],
+            "counts": "Counts at up to three sites, each at least {sampleSpacing} m from the lander and from each other."
+          },
+          "neutron": {
+            "name": "Neutron spectrometer",
+            "steps": ["Press {key}", "On or off", "{standby} energy/s"],
+            "counts": "While on, the hydrogen meter beside the meters reads the ground as the rover drives."
+          },
+          "xray": {
+            "name": "X-ray spectrometer",
+            "steps": ["Stop beside a boulder", "Press {key}", "Reads its main elements", "{energy} energy"]
+          },
+          "seismometer": {
+            "name": "Seismometer station",
+            "steps": ["Stop", "Press {key}", "Sets it down"],
+            "counts": "Set it down before the moonquake. Counts only more than {stationMinDistance} m from the lander (closer: press twice)."
+          },
+          "reflector": {
+            "name": "Laser retroreflector",
+            "steps": ["Stop", "Earth in view", "Press {key}", "Sets it down"],
+            "counts": "The Earth light beside the meters shows when Earth is in view. Counts only more than {stationMinDistance} m from the lander (closer: press twice)."
+          }
+        },
+        "emptyBay": "The payload bay is empty: this rover carries no instruments.",
+        "body": [
+          "Each instrument has its number key and a button beside the meters."
         ]
       },
       {
@@ -659,19 +809,10 @@
         ]
       },
       {
-        "title": "Instruments and map",
-        "instrument": {
-          "camera": "Camera: {key} (or its button) takes a photograph. Photographs count toward milestones at viewpoints, or with Earth above the horizon in view at least {earthMinDistance} m from the lander.",
-          "drill": "Drill: stop the rover, then press {key} (or its button) to drill a regolith sample. Samples count at up to three sites, each at least {sampleSpacing} m from the lander and from each other.",
-          "neutron": "Neutron spectrometer: {key} (or its button) switches it on or off. While on, a hydrogen meter beside the meters reads the ground as the rover drives, and it draws a little energy.",
-          "xray": "X-ray spectrometer: stop beside a boulder, then press {key} (or its button) to read the rock's main elements.",
-          "seismometer": "Seismometer station: stop and press {key} (or its button) to set it down before the moonquake. Stations count only more than {stationMinDistance} m from the lander; closer in, the key must be pressed twice.",
-          "reflector": "Laser retroreflector: stop where Earth is in view (the Earth light beside the meters) and press {key} (or its button) to set it down. Stations count only more than {stationMinDistance} m from the lander; closer in, the key must be pressed twice."
-        },
+        "title": "Map and notebook",
         "body": [
-          "Each instrument in the payload bay has a number key, 1 to {bayMax} in bay order, and a button beside the meters.",
-          "The engineering notebook records what the mission teaches about the rover. Open it with N or the Notebook button; the mission pauses while it is open, and Escape closes it.",
-          "The map starts zoomed in on the lander and widens as the rover explores. It shows only ground within {revealRadius} m of where the rover has been, and sites appear once the rover finds them. Arrows at the edge of the map point toward the orbital survey leads from the landing briefing."
+          "The map starts zoomed in on the lander and widens as the rover explores. It shows only ground within {revealRadius} m of where the rover has been, and sites appear once the rover finds them. Arrows at the edge of the map point toward the orbital survey leads.",
+          "The engineering notebook records what the mission teaches about the rover. Open it with N or the Notebook button; the mission pauses while it is open, and Escape closes it."
         ]
       }
     ]
@@ -707,6 +848,15 @@
         "text": "Sinkage on normal ground and on soft crater rims, and wheel slip, are based on Apollo 15 Lunar Roving Vehicle data.",
         "citation": "Costes, N.C., et al. (1972), Mobility Performance of the Lunar Roving Vehicle: Terrestrial Studies — Apollo 15 Results, NASA TR R-401, NASA Technical Reports Server",
         "url": "https://ntrs.nasa.gov/api/citations/19730008090/downloads/19730008090.pdf"
+      }
+    ],
+    "titleLabel": "Title screen",
+    "titleEntries": [
+      {
+        "label": "Earth",
+        "text": "Earth on the title screen is NASA's Blue Marble: the Blue Marble Next Generation surface (September, with topography and bathymetry) and the Blue Marble cloud composite. It is drawn south up, as Earth appears from the Moon's south pole.",
+        "citation": "NASA Earth Observatory (Reto Stöckli); clouds: NASA Goddard Space Flight Center (Reto Stöckli, Robert Simmon)",
+        "url": "https://earthobservatory.nasa.gov/features/BlueMarble"
       }
     ],
     "speedLabel": "Real drive speeds (design screen)",

@@ -1,28 +1,31 @@
 // Screens: title, settings, landing, debrief and Campaign complete (after the last mission, with the
 // campaign summary). The design, ticket and mission screens have their own files.
-import { milestoneStages, type EarnedMilestone } from '../rules/payout';
+import { milestoneStages } from '../rules/payout';
 import type { AlbumPhoto, Screen, ScreenId } from '../flow/flow';
-import type { Build, BusSlot, GameData, HistoryKey, Instrument, Milestone } from '../rules/types';
+import type { Build, BusSlot, GameData, HistoryKey, Milestone } from '../rules/types';
 import type { TitanCampaignText } from '../rules/titanTypes';
-import { earnedWith, groupMilestones, notReached, rockTypeTally, stagesEarned, type MilestoneGroupKey } from '../rules/milestoneLists';
+import { groupMilestones, notReached, stagesEarned } from '../rules/milestoneLists';
 import { instrumentsOf } from '../rules/payload';
-import { isCompleteBuild, selectedParts } from '../rules/rover';
-import { taughtLessons, type RelationshipEvent } from '../rules/relationships';
-import type { InstrumentLog } from '../rules/instruments';
-import { categoryLabel, causeText, milestoneSummary } from './milestoneText';
+import { completeBuild, providesCapability, selectedParts } from '../rules/rover';
+import { taughtLessons, type TaughtLesson } from '../rules/relationships';
+import { categoryLabel, causeText, milestoneSummary, notReachedLine, rewardText } from './milestoneText';
 import { el, fill, money, panel } from './dom';
+import {
+  debriefBadge, debriefTabs, groupHeading, instrumentLogGroups, lessonIsNew, overviewTiles, payoutRows,
+  type DebriefTab, type DebriefTabId, type LogGroup, type Tone,
+} from './debriefText';
 import { gameDaysElapsed } from '../rules/sun';
-import { azimuthDeg, buildLeads, buildSites, compassPoint } from '../rules/survey';
-import { resolveSites, type SiteFeatures } from '../rules/sites';
+import { azimuthDeg, compassPoint } from '../rules/survey';
 import { isPlayable, nextMission } from '../rules/campaign';
-import { briefingLines, kmText } from './surveyText';
+import { kmText } from './surveyText';
 import { missionVars } from './tutorialText';
 import { creditsScreen } from './creditsScreen';
-import { introScreen } from './introScreen';
+import { filmScreen } from './filmScreen';
 import { renderDashboard } from './dashboard';
 import { designScreen } from './designScreen';
 import { missionScreen } from './missionScreen';
 import { ticketScreen } from './ticketScreen';
+import { sound } from '../audio';
 
 const title: Screen = (game, root) => {
   const t = game.data.text.title;
@@ -65,20 +68,12 @@ const landing: Screen = (game, root) => {
   const mars = data.text.campaign; // after the Moon (Mars, Titan): what is new on this world
   const titan = data.text.titanCampaign; // Titan only: a few facts, the distance to Selk
   const vars = missionVars(data);
-  // Orbital survey leads: a rough bearing and distance from the lander to each area of interest. The
-  // terrain features load here (and stay cached for the mission).
-  const leadsHeading = el('h3', {}, s.heading);
-  const leadsIntro = el('p', {}, s.intro);
-  const leads = el('ul', { class: 'survey-leads' }, el('li', { class: 'muted' }, s.loading));
+  // Mars and Titan: a landmark's distance and direction from the lander. The terrain features load here
+  // (and stay cached for the mission). The orbital survey leads are not listed here; the mission shows them.
   const landmark = el('p', { hidden: true });
   void import('../world/terrainMasks')
     .then(async ({ loadTerrainMasks }) => {
       const masks = await loadTerrainMasks(data.tuning, game.world, data.sites.sites);
-      const placed = resolveSites(data.sites.sites, masks.info.features as SiteFeatures); // the Moon's sites.json sites (none on Mars)
-      const sites = buildSites(masks.info.features, data.tuning.milestones, s.shadowedCraterName, placed);
-      const lines = briefingLines(buildLeads(sites, data.tuning.survey), masks.info.landing.local, data);
-      leads.replaceChildren(...lines.map((l) => el('li', {}, l)));
-      if (lines.length === 0) for (const n of [leadsHeading, leadsIntro, leads]) n.remove(); // no leads for this world yet
       // Mars: how far Perseverance's 2021 landing site is from the lander.
       const percy = (masks.info.features as { perseveranceLanding?: { local: { x: number; z: number } } }).perseveranceLanding;
       if (mars && percy) {
@@ -102,7 +97,7 @@ const landing: Screen = (game, root) => {
         landmark.hidden = false;
       }
     })
-    .catch(() => leads.remove());
+    .catch(() => {}); // no landmark line without the terrain features
   root.append(
     panel(
       el('p', { class: 'title-kicker' }, data.text.story.kicker),
@@ -114,14 +109,25 @@ const landing: Screen = (game, root) => {
       landmark,
       mars && el('h3', {}, mars.newHeading),
       mars && el('ul', { class: 'new-on-world' }, ...mars.newOnMars.map((line) => el('li', {}, fill(line, vars)))),
-      leadsHeading,
-      leadsIntro,
-      leads,
       mars && el('p', { class: 'note' }, mars.sources),
       el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => game.go('mission') }, 'Begin mission')),
     ),
   );
 };
+
+/** A volume slider (0..100 %) for a 0..1 setting; `onCommit` runs when the player lets go. */
+function volumeSlider(id: string, label: string, value: number, onInput: (v: number) => void, onCommit?: () => void): HTMLElement {
+  const shown = el('output', { for: id, class: 'volume-value' }, `${Math.round(value * 100)}%`);
+  const input = el('input', {
+    type: 'range', id, min: 0, max: 100, step: 1, value: Math.round(value * 100),
+    oninput: () => {
+      shown.textContent = `${input.value}%`;
+      onInput(Number(input.value) / 100);
+    },
+    onchange: () => onCommit?.(),
+  });
+  return el('div', { class: 'setting volume' }, el('label', { for: id }, label), input, shown);
+}
 
 const settings: Screen = (game, root) => {
   const t = game.data.text.settings;
@@ -131,6 +137,13 @@ const settings: Screen = (game, root) => {
     checked: game.settings.missionHistory,
     onchange: () => game.setSettings({ missionHistory: box.checked }),
   });
+  const mute = el('input', {
+    type: 'checkbox',
+    id: 'setting-muted',
+    checked: game.settings.muted,
+    onchange: () => game.setSettings({ muted: mute.checked }),
+  });
+  const stop = game.listen({ settings: (st) => void (mute.checked = st.muted) }); // the M key mutes too
   root.append(
     panel(
       el('h2', {}, t.heading),
@@ -139,9 +152,18 @@ const settings: Screen = (game, root) => {
         el('label', { for: 'setting-history' }, t.history),
         el('p', { class: 'muted' }, t.historyHelp),
       ),
+      volumeSlider('setting-music', t.music, game.settings.musicVolume, (v) => game.setSettings({ musicVolume: v })),
+      // Letting go of the effects slider plays a cue at the new level.
+      volumeSlider('setting-effects', t.effects, game.settings.effectsVolume, (v) => game.setSettings({ effectsVolume: v }), () => sound.cue('discover')),
+      el('div', { class: 'setting' },
+        mute,
+        el('label', { for: 'setting-muted' }, t.muted),
+        el('p', { class: 'muted' }, t.soundHelp),
+      ),
       el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => game.go('title') }, t.back)),
     ),
   );
+  return stop;
 };
 
 function row(label: string, value: string, cls = ''): HTMLElement {
@@ -167,60 +189,14 @@ function albumView(photos: AlbumPhoto[]): HTMLElement {
 }
 
 /**
- * The debrief's instrument log: one line per carried new instrument (an X-ray line per rock read), with
- * plain wording when unused. The X-ray adds the rock types read out of all the suites' types (when the
- * world has a rock-collection milestone and a rock was read), and each instrument's last line names the
- * milestones earned that need it ("Earned: ...").
- */
-function instrumentLogLines(log: InstrumentLog | null, data: GameData, earned: readonly EarnedMilestone[]): string[] {
-  if (!log) return [];
-  const { text } = data;
-  const t = text.debrief;
-  const has = (i: Instrument) => log.carried.includes(i);
-  const lines: string[] = [];
-  // One group of lines per carried new instrument; nothing for instruments not carried.
-  const add = (inst: Instrument, own: string[]) => {
-    const names = earnedWith(inst, data.milestones.milestones, earned).map((m) => m.name);
-    if (names.length > 0 && own.length > 0) own[own.length - 1] += ` ${fill(t.logEarned, { names: names.join(t.logEarnedJoin) })}`;
-    lines.push(...own);
-  };
-  if (has('neutron')) {
-    add('neutron', [log.hydrogenPeak === null ? t.logHydrogenNone : fill(t.logHydrogen, { percent: Math.round(log.hydrogenPeak * 100) })]);
-  }
-  if (has('xray')) {
-    const own = log.rocks.length === 0 ? [t.logNoRocks] : log.rocks.map((r) => {
-      const rock = text.rocks[r.rock];
-      return fill(t.logRock, { rock: rock?.name ?? r.rock, elements: rock?.elements ?? '' });
-    });
-    const tally = rockTypeTally(log.rocks, data.tuning.instruments.xray);
-    const collection = data.milestones.milestones.some((m) => m.trigger.type === 'reading' && m.trigger.rocks);
-    if (collection && tally.count > 0 && tally.total > 0) own.push(fill(t.logRockTypes, tally));
-    add('xray', own);
-  }
-  if (has('seismometer')) {
-    add('seismometer', [!log.stationPlaced ? t.logStationNone : log.quake === 'clean' ? t.logQuakeClean : log.quake === 'noisy' ? t.logQuakeNoisy : log.quake === 'missed' ? t.logQuakeMissed : t.logQuakeNone]);
-  }
-  if (has('reflector')) add('reflector', [log.reflectorPlaced ? t.logReflector : t.logReflectorNone]);
-  return lines;
-}
-
-/** A debrief group's heading: "The rover", the instrument's part name, or "Instruments together". */
-function groupHeading(key: MilestoneGroupKey, data: GameData): string {
-  const t = data.text.debrief;
-  if (key.kind === 'rover') return t.groupRover;
-  if (key.kind === 'combo') return t.groupCombo;
-  return data.parts.parts.find((p) => p.slot === 'instrument' && p.effects.instrument === key.instrument)?.name ?? key.instrument;
-}
-
-/**
  * "What the rover taught us": each relationship met this mission, in the order met, with what happened
  * and why, and the ways to solve it; the real mission behind it only with Mission history on
- * (rules: taughtLessons).
+ * (rules: taughtLessons). A lesson not in the notebook at launch is marked new.
  */
-function taughtItems(met: readonly RelationshipEvent[] | undefined, data: GameData, history: boolean): HTMLElement[] {
+function taughtItems(lessons: readonly TaughtLesson[], data: GameData, isNew: (id: string) => boolean): HTMLElement[] {
   const t = data.text.debrief;
-  return taughtLessons(met, data.relationships, history).map((l) => el('li', { 'data-relationship': l.id },
-    el('strong', {}, l.name),
+  return lessons.map((l) => el('li', { 'data-relationship': l.id },
+    el('p', { class: 'lesson-name' }, el('strong', {}, l.name), isNew(l.id) && el('span', { class: 'debrief-new' }, t.lessonNew)),
     el('p', {}, l.debrief),
     el('p', { class: 'sub' }, t.taughtAnswers),
     el('ul', { class: 'answers' }, ...l.answers.map((a) => el('li', {}, a))),
@@ -229,6 +205,69 @@ function taughtItems(met: readonly RelationshipEvent[] | undefined, data: GameDa
   ));
 }
 
+/** The instrument log: one heading per carried instrument, its lines as a list, then its summary and "Earned: ...". */
+function logView(groups: readonly LogGroup[]): HTMLElement {
+  return el('div', { class: 'debrief-log' },
+    ...groups.map((g) => el('section', { class: 'debrief-log-group', 'data-instrument': g.instrument },
+      el('h4', { class: 'debrief-group' }, g.heading),
+      el('ul', {}, ...g.lines.map((l) => el('li', {}, l))),
+      g.summary && el('p', { class: 'debrief-log-summary' }, g.summary),
+      g.earned && el('p', { class: 'debrief-log-earned' }, g.earned),
+    )),
+  );
+}
+
+/**
+ * Accessible tabs (WAI-ARIA tabs pattern, automatic activation): a tablist of buttons over one panel each.
+ * Left and Right move between tabs (wrapping), Home and End jump; only the selected tab takes Tab (roving
+ * tabindex), then focus goes into its panel.
+ */
+function debriefTabsView(tabs: readonly DebriefTab[], panels: ReadonlyMap<DebriefTabId, Node[]>, label: string): HTMLElement[] {
+  const buttons = tabs.map((tab) => el('button', {
+    type: 'button',
+    role: 'tab',
+    class: 'debrief-tab',
+    id: `debrief-tab-${tab.id}`,
+    'aria-controls': `debrief-panel-${tab.id}`,
+    onclick: () => select(tab.id),
+  }, tab.label));
+  const views = tabs.map((tab) => el('div', {
+    role: 'tabpanel',
+    class: `debrief-panel debrief-panel-${tab.id}`,
+    id: `debrief-panel-${tab.id}`,
+    'aria-labelledby': `debrief-tab-${tab.id}`,
+    tabindex: 0, // the panel scrolls on its own: keyboard users can focus it to scroll
+  }, ...(panels.get(tab.id) ?? [])));
+  const select = (id: DebriefTabId, focus = false) => {
+    tabs.forEach((tab, i) => {
+      const on = tab.id === id;
+      buttons[i]!.setAttribute('aria-selected', String(on));
+      buttons[i]!.tabIndex = on ? 0 : -1;
+      views[i]!.hidden = !on;
+      if (on) {
+        views[i]!.scrollTop = 0;
+        if (focus) buttons[i]!.focus();
+      }
+    });
+  };
+  const tablist = el('div', { class: 'debrief-tabs', role: 'tablist', 'aria-label': label, 'aria-orientation': 'horizontal' }, ...buttons);
+  tablist.addEventListener('keydown', (e) => {
+    const i = buttons.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    select(tabs[(to + tabs.length) % tabs.length]!.id, true);
+  });
+  select(tabs[0]!.id);
+  return [tablist, ...views];
+}
+
+/**
+ * The debrief (game-design.md, "Debrief tabs"): the heading with the round badge, then tabs. Overview first:
+ * the outcome, the round result, the payout (rows, then the tiles), the mission history (or Titan's Dragonfly) and the
+ * story beat. Then Milestones, Lessons, Instrument log and Photos (the last three only when not empty).
+ * The Continue or Restart buttons sit under the tabs, on every tab.
+ */
 const debrief: Screen = (game, root) => {
   const { data } = game;
   const { text } = data;
@@ -251,27 +290,32 @@ const debrief: Screen = (game, root) => {
   const historyKey: HistoryKey = result.survived ? 'survived' : result.detail === 'rollover' ? 'rollover' : (result.cause ?? 'energy');
   const days = result.survived ? data.tuning.mission.gameDays : gameDaysElapsed(result.secondsLasted, data.tuning.mission).toFixed(1);
 
-  const logLines = instrumentLogLines(game.instrumentLog, data, result.earned);
-  const taught = taughtItems(result.relationships, data, history);
+  const logGroups = instrumentLogGroups(game.instrumentLog, data, result.earned);
+  const lessons = taughtLessons(result.relationships, data.relationships, history);
+  const isNew = (id: string) => lessonIsNew(id, game.notebookAtLaunch);
 
   // The rover as launched (the mission flies game.build) and the records held before this mission.
-  const launchParts = isCompleteBuild(game.build, data.parts) ? selectedParts(game.build, data.parts) : [];
+  const launched = completeBuild(game.build, data.parts);
+  const launchParts = launched ? selectedParts(launched, data.parts) : [];
   const bay = launchParts.length ? instrumentsOf(launchParts) : (game.instrumentLog?.carried ?? []);
   const recordsHeldAtLaunch = state.records.filter((id) => !payout.newRecords.includes(id));
 
   // Milestones grouped by instrument (rules: groupMilestones), catalog order within a group; a staged
   // milestone is one line with its count; records already held this campaign are listed without a reward.
+  // The history fact (Mission history on) shows expanded under the summary.
   const item = (m: Milestone) => {
     const paid = payout.milestones.find((p) => p.milestone.id === m.id);
     const maxStages = milestoneStages(m);
     const stages = Math.min(stagesEarned(result.earned, m.id), maxStages);
-    return el('li', {},
-      el('span', {}, el('strong', {}, maxStages > 1 ? fill(t.stagedCount, { name: m.name, stages, max: maxStages }) : m.name), ` · ${categoryLabel(m.category, text)}`),
+    return el('li', { 'data-milestone': m.id },
+      el('span', { class: 'name' },
+        el('strong', {}, maxStages > 1 ? fill(t.stagedCount, { name: m.name, stages, max: maxStages }) : m.name),
+        el('span', { class: 'category' }, ` · ${categoryLabel(m.category, text)}`)),
       paid
-        ? el('span', { class: 'reward' }, fill(text.milestone.reward, { money: money(paid.money, text), rp: paid.rp }))
+        ? el('span', { class: 'reward' }, rewardText(paid, data))
         : el('span', { class: 'reward none' }, t.recordHeld),
       el('span', { class: 'sub' }, milestoneSummary(m, stages)),
-      history && el('span', { class: 'sub fact' }, m.fact),
+      history && m.fact && el('span', { class: 'sub fact' }, m.fact),
     );
   };
   const earnedList = data.milestones.milestones.filter((m) => stagesEarned(result.earned, m.id) > 0);
@@ -279,55 +323,78 @@ const debrief: Screen = (game, root) => {
     el('h4', { class: 'debrief-group' }, groupHeading(g.key, data)),
     el('ul', { class: 'debrief-milestones' }, ...g.milestones.map(item)),
   ]);
-  // "Not reached": names only (game-design.md M11).
+  // "Not reached": names only (game-design.md M11), each with the support part the rover lacked for it, if any (Mars M18).
   const missed = notReached(data.milestones.milestones, launchParts, result.earned, recordsHeldAtLaunch, bay);
+
+  const tiles = overviewTiles({
+    payout, balance: state.balance, failed, last, milestones: earnedList.length, notReached: missed.length,
+  }, data);
+  const badge = debriefBadge(failed, t);
+  const tone = (base: string, v: Tone) => (v ? `${base} ${v}` : base);
+  const story = failed ? t.storyFailed : t.storyPassed;
+
+  const overview: Node[] = [
+    el('p', { class: `outcome${result.survived ? '' : ' failed'}` },
+      lostAt ?? (result.survived ? (last && t.survivedTitan ? fill(t.survivedTitan, minimum) : t.survived) : fill(t.cause, { cause: causeText(result, text) }))),
+    el('p', { class: 'muted lasted' }, fill(text.hud.lasted, { days, total: data.tuning.mission.gameDays })),
+    el('p', { class: failed ? 'outcome round failed' : 'outcome round' }, fill(failed ? t.failedRound : t.passedRound, minimum)),
+    el('h3', {}, t.payoutHeading),
+    el('div', { class: 'ledger debrief-ledger' },
+      ...payoutRows(payout, result, data).map((r) => row(r.label, r.value, r.tone === 'bad' ? 'bad' : ''))),
+    el('div', { class: 'debrief-tiles' },
+      ...tiles.map((s) => el('div', { class: 'debrief-tile', 'data-tile': s.id },
+        el('span', { class: 'debrief-tile-label' }, s.label),
+        el('span', { class: tone('debrief-tile-value', s.tone) }, s.value),
+        s.sub && el('span', { class: 'debrief-tile-sub' }, s.sub),
+      ))),
+    roverHistory && el('aside', { class: 'history' },
+      el('p', { class: 'history-label' }, t.historyHeading),
+      el('p', {}, text.history[historyKey]),
+      el('p', { class: 'note' }, `Source: ${text.historySources[historyKey]}`),
+    ),
+    text.titanCampaign && dragonflyView(text.titanCampaign, game.state.lastBuild, data),
+    story && el('p', { class: 'story-beat' }, story),
+  ].filter((n): n is HTMLElement => !!n);
+
+  const panels = new Map<DebriefTabId, Node[]>([
+    ['overview', overview],
+    ['milestones', [
+      el('h3', {}, t.milestonesHeading),
+      groups.length ? el('div', { class: 'debrief-groups' }, ...groups) : el('p', { class: 'muted' }, t.noMilestones),
+      ...(missed.length > 0 ? [
+        el('h3', {}, t.notReachedHeading),
+        el('p', { class: 'muted' }, t.notReachedNote),
+        el('ul', { class: 'debrief-not-reached' }, ...missed.map((m) => el('li', {}, notReachedLine(m, launchParts, data)))),
+      ] : []),
+    ]],
+    ['lessons', [
+      el('h3', {}, t.taughtHeading),
+      el('p', { class: 'muted' }, t.taughtNote),
+      el('ul', { class: 'debrief-taught' }, ...taughtItems(lessons, data, isNew)),
+    ]],
+    ['log', [
+      el('h3', {}, t.logHeading),
+      el('p', { class: 'note' }, t.logNote),
+      logView(logGroups),
+    ]],
+    ['photos', [el('h3', {}, t.albumHeading), game.album.length ? albumView(game.album) : el('p', { class: 'muted' }, t.noPhotos)]],
+  ]);
+  const tabs = debriefTabs({
+    milestones: earnedList.length,
+    lessons: lessons.length,
+    newLessons: lessons.filter((l) => isNew(l.id)).length,
+    logGroups: logGroups.length,
+    photos: game.album.length,
+    camera: bay.includes('camera'),
+  }, t);
 
   root.append(
     el('section', { class: 'panel debrief' },
-      el('h2', {}, t.heading),
-      el('p', { class: `outcome${result.survived ? '' : ' failed'}` },
-        lostAt ?? (result.survived ? (last && t.survivedTitan ? fill(t.survivedTitan, minimum) : t.survived) : fill(t.cause, { cause: causeText(result, text) }))),
-      el('p', { class: 'muted' }, fill(text.hud.lasted, { days, total: data.tuning.mission.gameDays })),
-
-      el('h3', {}, t.milestonesHeading),
-      groups.length ? el('div', { class: 'debrief-groups' }, ...groups) : el('p', { class: 'muted' }, t.noMilestones),
-
-      missed.length > 0 && el('h3', {}, t.notReachedHeading),
-      missed.length > 0 && el('p', { class: 'muted' }, t.notReachedNote),
-      missed.length > 0 && el('ul', { class: 'debrief-not-reached' }, ...missed.map((m) => el('li', {}, m.name))),
-
-      el('h3', {}, t.payoutHeading),
-      el('div', { class: 'ledger' },
-        row(t.survivalPayout, money(payout.survivalPayout, text)),
-        row(t.milestoneMoney, money(payout.milestoneMoney, text)),
-        row(result.survived ? t.penalty : `${t.penalty} (${causeText(result, text)})`, money(-payout.penalty, text), payout.penalty > 0 ? 'bad' : ''),
-        row(t.net, money(payout.money, text), 'total'),
-        row(t.rpEarned, String(payout.rp)),
-        row(t.balance, money(state.balance, text), 'total'),
-      ),
-
-      logLines.length > 0 && el('h3', {}, t.logHeading),
-      logLines.length > 0 && el('ul', { class: 'debrief-log' }, ...logLines.map((l) => el('li', {}, l))),
-      logLines.length > 0 && el('p', { class: 'note' }, t.logNote),
-
-      taught.length > 0 && el('h3', {}, t.taughtHeading),
-      taught.length > 0 && el('p', { class: 'muted' }, t.taughtNote),
-      taught.length > 0 && el('ul', { class: 'debrief-taught' }, ...taught),
-
-      el('h3', {}, t.albumHeading),
-      game.album.length ? albumView(game.album) : el('p', { class: 'muted' }, t.noPhotos),
-
-      text.titanCampaign && dragonflyView(text.titanCampaign, game.state.lastBuild, data),
-
-      roverHistory && el('h3', {}, t.historyHeading),
-      roverHistory && el('div', { class: 'history' },
-        el('p', {}, text.history[historyKey]),
-        el('p', { class: 'note' }, `Source: ${text.historySources[historyKey]}`),
-      ),
-
-      el('p', { class: failed ? 'outcome failed' : 'outcome' }, fill(failed ? t.failedRound : t.passedRound, minimum)),
-      (failed ? t.storyFailed : t.storyPassed) && el('p', { class: 'story-beat' }, failed ? t.storyFailed : t.storyPassed),
-      el('div', { class: 'actions' },
+      el('div', { class: 'debrief-head' },
+        el('h2', {}, t.heading),
+        el('span', { class: tone('debrief-badge', badge.tone) }, badge.text)),
+      ...debriefTabsView(tabs, panels, t.tabsLabel),
+      el('div', { class: 'actions debrief-actions' },
         failed
           ? el('button', { class: 'primary', onclick: () => game.restartRound() }, t.restart)
           : el('button', { class: 'primary', onclick: () => game.continueCampaign() }, t.continue),
@@ -343,12 +410,17 @@ const debrief: Screen = (game, root) => {
  */
 function dragonflyView(t: TitanCampaignText, build: Build | null, data: GameData): HTMLElement {
   const part = (slot: BusSlot) => data.parts.parts.find((p) => p.id === build?.[slot]);
+  const fitted = (slot: BusSlot) => {
+    const p = part(slot);
+    return p && providesCapability(p) ? p : undefined;
+  };
   const vars = {
     wheels: part('wheels')?.name ?? '',
     battery: part('battery')?.name ?? '',
     capacity: part('battery')?.effects.batteryCapacity ?? 0,
-    heater: part('heater')?.name ?? '',
-    lights: part('lights')?.name ?? '',
+    // A system left off (or an old save's "None" part) reads as not fitted.
+    heater: fitted('heater')?.name ?? t.noHeater,
+    lights: fitted('lights')?.name ?? t.noLights,
   };
   return el('section', { class: 'dragonfly' },
     el('h3', {}, t.dragonflyHeading),
@@ -380,7 +452,7 @@ export const screens: Record<ScreenId, Screen> = {
   title,
   settings,
   credits: creditsScreen,
-  intro: introScreen,
+  film: filmScreen,
   design: designScreen,
   ticket: ticketScreen,
   landing,

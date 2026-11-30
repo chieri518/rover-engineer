@@ -29,6 +29,9 @@ import { TerrainColliders } from './terrainColliders';
 import { initRapier } from './physics';
 import { terrainUrl, WORLDS, type WorldId } from '../worlds';
 import { createStationMesh, disposeStationMesh } from './stations';
+import { DustDevils, devilFramePoints } from './dustDevil';
+import { LaserMarker } from './laserMarker';
+import type { DustDevil } from '../rules/marsTypes';
 import { RoverVehicle } from '../rover/vehicle';
 import { floodlightOrigin } from '../rover/roverModel';
 import { KeyboardInput } from '../rover/input';
@@ -80,6 +83,7 @@ export interface MoonStepSample {
   upY: number; // y of the rover's up vector: 1 upright, below 0 upside down
   deltaV: number; // sudden change in velocity this step, beyond gravity (m/s): impacts
   input: DriveInput; // what the driver asked for
+  wheelsOnGround: number; // 0..4 (the sound's wheel crunch)
 }
 
 /** What the mission systems allow for the next physics step. */
@@ -113,6 +117,38 @@ export interface MoonSceneOptions {
   lightRangeM?: number; // floodlights on the rover (0 or undefined: none)
   onFrame?: (state: MoonFrameState) => void;
   onStep?: (sample: MoonStepSample) => MoonDriveLimits | void;
+  /**
+   * Offline rendering (the intro video in cinematic/, not the game): draw with this renderer at this size, run
+   * no frame loop of its own, and let the caller step and draw through MoonScene.offline. Unset in the game.
+   */
+  offline?: { renderer: THREE.WebGLRenderer; width: number; height: number };
+}
+
+/** Handles for offline rendering (MoonSceneOptions.offline): the caller steps physics and the view, and draws. */
+export interface MoonOfflineScene {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  sunLight: THREE.DirectionalLight;
+  skyLight: THREE.Light;
+  lamp: THREE.SpotLight | null;
+  rover: RoverVehicle;
+  lander: Lander;
+  /** Give a model's Lambert materials this world's lighting (as the rover and lander get). */
+  patch(object: THREE.Object3D): void;
+  /** Run fixed physics steps worth `dt` seconds with this drive input. */
+  stepPhysics(dt: number, input: DriveInput): void;
+  /** Advance everything but physics by `dt`: terrain around `focus` (default: the rover), Sun masks, haze, rain, sky. */
+  updateView(dt: number, focus?: { x: number; z: number }): void;
+  /** Draw sky and scene into `target` (null: the canvas). */
+  draw(target: THREE.WebGLRenderTarget | null): void;
+  /** Hold the Sun at a sky direction (deg); null returns it to mission time. */
+  setSun(azimuthDeg: number | null, elevationDeg?: number): void;
+  /** Set and hold the storm haze (Mars) or rain (Titan) at once, 0..1. */
+  holdStorm(k: number): void;
+  /** Floodlight intensity multiplier, 0 (off) to 1 (the game's intensity) and above. */
+  setLamp(k: number): void;
+  teleport(x: number, z: number, headingDeg: number): void;
 }
 
 export interface MoonScene {
@@ -143,6 +179,30 @@ export interface MoonScene {
    * except in the last 3 m before the point (a boulder's own hollow).
    */
   inFrame(p: { x: number; y: number; z: number }, frameMargin: number): boolean;
+  /** Set only with MoonSceneOptions.offline. */
+  offline?: MoonOfflineScene;
+  /**
+   * Is this ground point (at the terrain height) in front of the camera and inside the frame
+   * (|ndc| <= frameMargin)? Terrain does not hide it: from a crater's rim band the near rim can hide the
+   * crater's center while its far wall fills the frame, which is the crater-wall photo (generous).
+   * The photo's view.groundInFrame (rules/milestones.ts PhotoView).
+   */
+  groundInFrame(p: { x: number; z: number }, frameMargin: number): boolean;
+  /**
+   * Mars: the dust devils the mission has placed so far (MissionState.mars.devils, rules/dust.ts
+   * placeDustDevil). The scene draws those standing at its clock each frame. Ignored on the Moon.
+   */
+  setDustDevils(devils: readonly DustDevil[]): void;
+  /**
+   * Mars: where each dust devil standing now is, for those in the frame: any of a few points up the column
+   * inside the frame and not hidden by terrain (inFrame). The photo's view.dustDevilsInFrame.
+   */
+  dustDevilsInFrame(frameMargin: number): { x: number; z: number }[];
+  /**
+   * Mark the laser spectrometer's target (rules/instruments.ts laserTarget: a boulder by its index in the
+   * boulder list, or a point of the delta cliff), or hide the marker (null).
+   */
+  setLaserTarget(target: { x: number; z: number; index: number | null } | null): void;
   dispose(): void;
 }
 
@@ -152,6 +212,7 @@ const FLOODLIGHT_INTENSITY = 300;
 // ground, not a blown-out white wedge (the Mars night already has some sky light).
 const MARS_FLOODLIGHT = { color: 0xffe8cc, intensity: 70, angle: 0.65, penumbra: 0.9, decay: 1.0, targetDrop: 0.8 };
 const HARD_STOP_KEEP = 0.9; // share of horizontal velocity kept per physics step during a hard stop
+const CLIFF_MARKER_LIFT_M = 1; // the laser marker over a cliff point: this far above the foot
 
 export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene> {
   const { container, data } = opts;
@@ -165,13 +226,14 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
   const site = { latitudeDeg: info.sunAndEarth.siteLatitude_deg, longitudeDeg: info.sunAndEarth.siteLongitude_deg };
 
   // Renderer and cameras
-  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+  const offline = opts.offline;
+  const renderer = offline?.renderer ?? new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  if (!offline) renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.autoClear = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  container.append(renderer.domElement);
+  if (!offline) renderer.shadowMap.type = THREE.PCFShadowMap;
+  if (!offline) container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400_000);
@@ -336,8 +398,18 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
     });
   };
   const boulders = new Boulders(rapier, world, opts.boulders ?? [], tuning.boulders, (x, z) => fine.sample(x, z));
-  patchMoonLighting(boulders.mesh.material as THREE.MeshLambertMaterial, lightUniforms, photometry);
-  scene.add(boulders.mesh);
+  for (const mesh of boulders.meshes) {
+    patchMoonLighting(mesh.material as THREE.MeshLambertMaterial, lightUniforms, photometry);
+    scene.add(mesh);
+  }
+  // Mars: the dust devils (events.dustdevil), drawn where the mission placed them; and the laser's target.
+  const devilSpec = mars ? data.events.dustdevil : undefined;
+  const devils = devilSpec ? new DustDevils(devilSpec) : null;
+  if (devils) scene.add(devils.group);
+  let missionDevils: readonly DustDevil[] = [];
+  const testDevils: DustDevil[] = []; // development: devils set off by __moon.spawnDevil
+  const laserMarker = new LaserMarker();
+  scene.add(laserMarker.object);
   const trackMesh = opts.boulderTrack ? createBoulderTrack(opts.boulderTrack, fine, tuning.boulderTrack) : null;
   if (trackMesh) scene.add(trackMesh);
   const titanGround = titan ? await startTitanGround({ scene, uniforms: lightUniforms, tuning, world: opts.world, landing, groundAt: (x, z) => fine.sample(x, z) }) : null; // titan-fx: ground
@@ -351,9 +423,12 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
     camera.aspect = w / Math.max(h, 1);
     camera.updateProjectionMatrix();
   };
-  const observer = new ResizeObserver(resize);
-  observer.observe(container);
-  resize();
+  const observer = offline ? null : new ResizeObserver(resize);
+  observer?.observe(container);
+  if (offline) {
+    camera.aspect = offline.width / Math.max(offline.height, 1);
+    camera.updateProjectionMatrix();
+  } else resize();
 
   // Mission time drives the Sun.
   let seconds = 0;
@@ -390,14 +465,33 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
   masks.updateAll(renderer, sunNow());
   applyMarsLook(sunNow());
 
-  const draw = () => {
-    renderer.setRenderTarget(null);
+  const draw = (target: THREE.WebGLRenderTarget | null = null) => {
+    renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(sky.scene, sky.camera);
     renderer.clearDepth();
     renderer.render(scene, camera);
   };
   const ndc = new THREE.Vector3();
+  /** Inside the frame and in front of the camera (projection only). */
+  const projectsInFrame = (p: { x: number; y: number; z: number }, frameMargin: number) => {
+    ndc.set(p.x, p.y, p.z).project(camera);
+    return ndc.z < 1 && Math.abs(ndc.x) <= frameMargin && Math.abs(ndc.y) <= frameMargin;
+  };
+  const pointInFrame = (p: { x: number; y: number; z: number }, frameMargin: number) => {
+    if (!projectsInFrame(p, frameMargin)) return false;
+    const c = camera.position;
+    const dx = p.x - c.x;
+    const dy = p.y - c.y;
+    const dz = p.z - c.z;
+    const dist = Math.hypot(dx, dy, dz);
+    const { photoLosStepM, photoLosClearanceM, photoLosTailM } = tuning.milestones;
+    for (let d = photoLosStepM; d < dist - photoLosTailM; d += photoLosStepM) {
+      const k = d / dist;
+      if (terrain.heightAt(c.x + dx * k, c.z + dz * k) > c.y + dy * k + photoLosClearanceM) return false;
+    }
+    return true;
+  };
 
   // Airborne statistics for tuning the ride over bumps (development only).
   const air = { steps: 0, airSteps: 0, partSteps: 0, run: 0, longestS: 0, hops: 0, maxRiseMps: 0, maxClearM: 0, maxDeltaV: 0, distM: 0 };
@@ -438,7 +532,25 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
     if (frameTimes.length > 120) frameTimes.shift();
     last = now;
 
-    const raw = input.read();
+    stepPhysics(dt, input.read());
+    updateView(dt, true, CHUNK_REBUILDS_PER_FRAME, null);
+    draw();
+
+    const pos = rover.position;
+    const boundaryDistance = limit - Math.max(Math.abs(pos.x), Math.abs(pos.z));
+    opts.onFrame?.({
+      seconds,
+      sun: sunNow(),
+      position: { x: pos.x, y: pos.y, z: pos.z },
+      speed: rover.speed,
+      forward: { x: forward.x, y: forward.y, z: forward.z },
+      boundaryDistance,
+      nearBoundary: boundaryDistance < tuning.area.warningDistanceM,
+    });
+  };
+
+  // One frame's physics: fixed steps for the time that passed, with the driver's input.
+  const stepPhysics = (dt: number, raw: DriveInput) => {
     acc = paused ? 0 : acc + dt * simSpeed;
     let steps = 0;
     while (acc >= PHYSICS_STEP && steps < 5 * simSpeed) {
@@ -472,15 +584,20 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
           upY: rover.up(up).y,
           deltaV,
           input: raw,
+          wheelsOnGround: rover.wheelsInContact,
         });
         if (next) limits = next;
       }
     }
     if (steps === 5) acc = 0;
+  };
+
+  // One frame's view: terrain around the rover (or `focus`), Sun, haze, camera (when it follows the rover), weather, sky.
+  const updateView = (dt: number, followRover: boolean, rebuilds: number, focus: { x: number; z: number } | null) => {
     rover.sync();
     const pos = rover.position;
     colliders.update(pos.x, pos.z);
-    for (const layer of layers) layer.update(pos.x, pos.z, CHUNK_REBUILDS_PER_FRAME);
+    for (const layer of layers) layer.update(focus?.x ?? pos.x, focus?.z ?? pos.z, rebuilds);
 
     const sun = sunNow();
     placeSun(sun);
@@ -492,13 +609,17 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
       if (dust && look) dust.update(paused ? 0 : dt, storm, look.fog, renderer.domElement.height);
     }
 
-    chase.update(dt, pos, rover.forward(forward));
-    if (orbit) {
+    devils?.update(testDevils.length ? [...missionDevils, ...testDevils] : missionDevils, seconds, (x, z) => terrain.heightAt(x, z), dt);
+    laserMarker.update(dt);
+
+    rover.forward(forward);
+    if (followRover) chase.update(dt, pos, forward);
+    if (followRover && orbit) {
       const a = (orbit.azimuthDeg * Math.PI) / 180;
       camera.position.set(pos.x + Math.sin(a) * orbit.distance, pos.y + orbit.height, pos.z - Math.cos(a) * orbit.distance);
       camera.lookAt(pos.x, pos.y + 0.2, pos.z);
     }
-    if (shakeLeft > 0) {
+    if (followRover && shakeLeft > 0) {
       shakeLeft = Math.max(0, shakeLeft - dt);
       const a = SHAKE_AMPLITUDE_M * Math.min(1, shakeLeft);
       camera.position.x += (Math.random() - 0.5) * a;
@@ -511,20 +632,8 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
     wet?.update(seconds, storm, sunLight, look, lamp); // titan-fx: rain
     if (rain && look && 'rainStreaks' in look) rain.update(paused ? 0 : dt, camera, rain instanceof TitanRaindrops ? storm : look.rainStreaks, look.rainColor); // titan-fx: rain
     beams?.update(paused ? 0 : dt, sun.elevationDeg, storm, look?.fogDensity ?? 0); // titan-fx: beams
-    draw();
-
-    const boundaryDistance = limit - Math.max(Math.abs(pos.x), Math.abs(pos.z));
-    opts.onFrame?.({
-      seconds,
-      sun,
-      position: { x: pos.x, y: pos.y, z: pos.z },
-      speed: rover.speed,
-      forward: { x: forward.x, y: forward.y, z: forward.z },
-      boundaryDistance,
-      nearBoundary: boundaryDistance < tuning.area.warningDistanceM,
-    });
   };
-  frame = requestAnimationFrame(loop);
+  if (!offline) frame = requestAnimationFrame(loop);
 
   // Development hooks for screenshots and tuning (not in production builds).
   if (import.meta.env.DEV) {
@@ -603,6 +712,33 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
       boulders() {
         return boulders.list;
       },
+      /**
+       * Set off a dust devil (Mars) that crosses the view `passM` ahead of the rover, moving left to right,
+       * closest halfway through its life (events.dustdevil lifeSeconds).
+       */
+      spawnDevil(passM = 150) {
+        if (!devilSpec) return null;
+        const p = rover.position;
+        const f = rover.forward(new THREE.Vector3());
+        const h = Math.hypot(f.x, f.z) || 1;
+        const fx = f.x / h;
+        const fz = f.z / h;
+        const half = devilSpec.lifeSeconds / 2;
+        const v = { x: -fz * devilSpec.speedMps, z: fx * devilSpec.speedMps };
+        const closest = { x: p.x + fx * passM, z: p.z + fz * passM };
+        const d: DustDevil = { at: seconds, endAt: seconds + devilSpec.lifeSeconds, start: { x: closest.x - v.x * half, z: closest.z - v.z * half }, velocity: v };
+        testDevils.push(d);
+        return d;
+      },
+      /** Show the laser target marker on boulder `index` (null: hide); the mission sets it once wired. */
+      laser(index: number | null) {
+        const b = index === null ? undefined : boulders.list[index];
+        api.setLaserTarget(b ? { x: b.x, z: b.z, index } : null);
+      },
+      /** The dust devils standing now (Mars) and those in the photo frame. */
+      devils() {
+        return { standing: devils?.columns ?? [], inFrame: api.dustDevilsInFrame(tuning.milestones.photoFrameMargin) };
+      },
       stats() {
         const avg = frameTimes.reduce((a, b) => a + b, 0) / Math.max(frameTimes.length, 1);
         const p = rover.position;
@@ -630,8 +766,44 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
     };
   }
 
-  return {
+  const offlineScene: MoonOfflineScene | undefined = offline && {
+    scene,
+    camera,
+    renderer,
+    sunLight,
+    skyLight,
+    lamp,
+    rover,
+    lander,
+    patch: patchObject,
+    stepPhysics: (dt, driveInput) => stepPhysics(dt, driveInput),
+    updateView: (dt, focus) => updateView(dt, false, Infinity, focus ?? null),
+    draw: (target) => draw(target),
+    setSun(azimuthDeg, elevationDeg = 0) {
+      sunOverride = azimuthDeg === null ? null : skyDirection(azimuthDeg, elevationDeg);
+      masks.updateAll(renderer, sunNow());
+      applyMarsLook(sunNow());
+    },
+    holdStorm(k) {
+      stormHold = Math.min(1, Math.max(0, k));
+      stormTarget = storm = stormHold;
+      applyMarsLook(sunNow());
+    },
+    setLamp(k) {
+      if (lamp) lamp.intensity = lampIntensity * Math.max(0, k);
+    },
+    teleport(x, z, headingDeg) {
+      colliders.update(x, z);
+      rover.teleport(x, fine.sample(x, z), z, headingDeg);
+      rover.velocity(lastVel);
+      for (const layer of layers) layer.update(x, z, Infinity);
+      chase.reset();
+    },
+  };
+
+  const api: MoonScene = {
     terrain,
+    offline: offlineScene,
     stopClock() {
       clockRunning = false;
     },
@@ -666,20 +838,23 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
       const inFrame = ndc.z < 1 && Math.abs(ndc.x) <= frameMargin && Math.abs(ndc.y) <= frameMargin;
       return inFrame && horizonMarginTan(terrain, c.x, c.z, c.y, dir) > 0;
     },
-    inFrame(p, frameMargin) {
-      ndc.set(p.x, p.y, p.z).project(camera);
-      if (ndc.z >= 1 || Math.abs(ndc.x) > frameMargin || Math.abs(ndc.y) > frameMargin) return false;
-      const c = camera.position;
-      const dx = p.x - c.x;
-      const dy = p.y - c.y;
-      const dz = p.z - c.z;
-      const dist = Math.hypot(dx, dy, dz);
-      const { photoLosStepM, photoLosClearanceM, photoLosTailM } = tuning.milestones;
-      for (let d = photoLosStepM; d < dist - photoLosTailM; d += photoLosStepM) {
-        const k = d / dist;
-        if (terrain.heightAt(c.x + dx * k, c.z + dz * k) > c.y + dy * k + photoLosClearanceM) return false;
-      }
-      return true;
+    inFrame: pointInFrame,
+    groundInFrame(p, frameMargin) {
+      return projectsInFrame({ x: p.x, y: terrain.heightAt(p.x, p.z), z: p.z }, frameMargin);
+    },
+    setDustDevils(list) {
+      missionDevils = list;
+    },
+    dustDevilsInFrame(frameMargin) {
+      if (!devils) return [];
+      return devils.columns
+        .filter((c) => devilFramePoints(c, terrain.heightAt(c.x, c.z), devils.heightM).some((p) => pointInFrame(p, frameMargin)))
+        .map((c) => ({ x: c.x, z: c.z }));
+    },
+    setLaserTarget(target) {
+      if (!target) return laserMarker.set(null);
+      const top = target.index !== null ? boulders.topY[target.index] : undefined;
+      laserMarker.set({ x: target.x, z: target.z, topY: top ?? terrain.heightAt(target.x, target.z) + CLIFF_MARKER_LIFT_M });
     },
     deploy(instrument, params, parts) {
       // To the rover's left (-z in the chassis frame), where the chase camera sees it.
@@ -709,9 +884,11 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
         disposeStationMesh(station);
       }
       cancelAnimationFrame(frame);
-      observer.disconnect();
+      observer?.disconnect();
       input.dispose();
       boulders.dispose();
+      devils?.dispose();
+      laserMarker.dispose();
       if (trackMesh) disposeBoulderTrack(trackMesh);
       titanGround?.dispose(); // titan-fx: ground
       rain?.dispose();
@@ -727,12 +904,15 @@ export async function startMoonScene(opts: MoonSceneOptions): Promise<MoonScene>
       masks.dispose();
       sky.dispose();
       dust?.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
+      if (!offline) {
+        renderer.dispose();
+        renderer.forceContextLoss();
+        renderer.domElement.remove();
+      }
       if (import.meta.env.DEV) delete (window as unknown as { __moon?: unknown }).__moon;
     },
   };
+  return api;
 }
 
 
