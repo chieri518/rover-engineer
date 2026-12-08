@@ -12,6 +12,10 @@ import { screens } from './ui/screens';
 import { worldFromQuery } from './worlds';
 import { demoCampaign, isDemoVariant } from './ui/dashboardDemo';
 import { installSound, sound } from './audio';
+import { inject } from '@vercel/analytics';
+
+// Vercel Web Analytics: cookieless page views, production builds only (dev would log to the console).
+if (import.meta.env.PROD) inject({ mode: 'production' });
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('missing #app');
